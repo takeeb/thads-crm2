@@ -4,6 +4,7 @@ import NextAuth, { AuthOptions } from 'next-auth'
 import { PrismaAdapter } from '@next-auth/prisma-adapter'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
+// FIXED CODE:
 import { prisma } from '@/lib/db'
 
 const authOptions: AuthOptions = {
