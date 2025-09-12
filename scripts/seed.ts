@@ -1,4 +1,5 @@
 
+
 import { PrismaClient, CustomerStatus, ProductStatus, EventType, InteractionType, InteractionStatus, Priority, InsightType } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
@@ -62,10 +63,19 @@ async function main() {
 
   const createdCategories = []
   for (const categoryData of categories) {
-    const category = await prisma.productCategory.create({
-      data: categoryData,
-    })
-    createdCategories.push(category)
+    try {
+      const category = await prisma.productCategory.create({
+        data: categoryData,
+      })
+      createdCategories.push(category)
+    } catch (error) {
+      console.log(`Category ${categoryData.name} already exists or error occurred`)
+      // Try to find existing category
+      const existingCategory = await prisma.productCategory.findUnique({
+        where: { name: categoryData.name }
+      })
+      if (existingCategory) createdCategories.push(existingCategory)
+    }
   }
 
   // Sample customers
@@ -83,7 +93,6 @@ async function main() {
       zipCode: '94105',
       country: 'USA',
       notes: 'Interested in enterprise solutions. Very technical background.',
-      tags: ['enterprise', 'technical', 'decision-maker'],
       status: CustomerStatus.ACTIVE,
     },
     {
@@ -99,7 +108,6 @@ async function main() {
       zipCode: '10001',
       country: 'USA',
       notes: 'Looking for creative collaboration tools. Budget approved.',
-      tags: ['creative', 'budget-approved', 'collaboration'],
       status: CustomerStatus.PROSPECT,
     },
     {
@@ -115,7 +123,6 @@ async function main() {
       zipCode: '73301',
       country: 'USA',
       notes: 'Fast-growing startup. Need scalable solutions.',
-      tags: ['startup', 'scalable', 'growth'],
       status: CustomerStatus.ACTIVE,
     },
     {
@@ -131,7 +138,6 @@ async function main() {
       zipCode: '33101',
       country: 'USA',
       notes: 'Independent consultant. Small but focused needs.',
-      tags: ['consultant', 'small-business', 'focused'],
       status: CustomerStatus.CONVERTED,
     },
     {
@@ -147,7 +153,6 @@ async function main() {
       zipCode: '98101',
       country: 'USA',
       notes: 'Large enterprise client. Multiple stakeholders involved.',
-      tags: ['enterprise', 'large-deal', 'multiple-stakeholders'],
       status: CustomerStatus.PROSPECT,
     },
     {
@@ -162,7 +167,6 @@ async function main() {
       zipCode: '80202',
       country: 'USA',
       notes: 'Early stage startup. Price sensitive but high potential.',
-      tags: ['startup', 'price-sensitive', 'high-potential'],
       status: CustomerStatus.ACTIVE,
     },
   ]
@@ -176,7 +180,6 @@ async function main() {
       sku: 'CRM-PRO-001',
       price: 299.99,
       cost: 89.99,
-      tags: ['enterprise', 'crm', 'saas'],
       specifications: {
         users: 'Unlimited',
         storage: '1TB',
@@ -192,7 +195,6 @@ async function main() {
       sku: 'ANALYTICS-001',
       price: 199.99,
       cost: 59.99,
-      tags: ['analytics', 'bi', 'reporting'],
       specifications: {
         dashboards: 'Custom',
         data_sources: '50+',
@@ -208,7 +210,6 @@ async function main() {
       sku: 'MOBILE-BUILDER-001',
       price: 149.99,
       cost: 44.99,
-      tags: ['mobile', 'no-code', 'development'],
       specifications: {
         platforms: ['iOS', 'Android'],
         templates: '100+',
@@ -224,7 +225,6 @@ async function main() {
       sku: 'SECURITY-001',
       price: 399.99,
       cost: 119.99,
-      tags: ['security', 'cybersecurity', 'protection'],
       specifications: {
         threat_detection: 'AI-powered',
         compliance: 'SOC2, GDPR',
@@ -240,7 +240,6 @@ async function main() {
       sku: 'COLLAB-001',
       price: 99.99,
       cost: 29.99,
-      tags: ['collaboration', 'productivity', 'team'],
       specifications: {
         team_size: 'Unlimited',
         file_sharing: '10GB',
@@ -254,17 +253,25 @@ async function main() {
   // Create customers
   console.log('Creating customers...')
   for (const customerData of customers) {
-    await prisma.customer.create({
-      data: customerData,
-    })
+    try {
+      await prisma.customer.create({
+        data: customerData,
+      })
+    } catch (error) {
+      console.log(`Customer ${customerData.email} already exists or error occurred`)
+    }
   }
 
   // Create products
   console.log('Creating products...')
   for (const productData of products) {
-    await prisma.product.create({
-      data: productData,
-    })
+    try {
+      await prisma.product.create({
+        data: productData,
+      })
+    } catch (error) {
+      console.log(`Product ${productData.name} already exists or error occurred`)
+    }
   }
 
   // Create some calendar events
@@ -303,9 +310,13 @@ async function main() {
     ]
 
     for (const eventData of events) {
-      await prisma.calendarEvent.create({
-        data: eventData,
-      })
+      try {
+        await prisma.calendarEvent.create({
+          data: eventData,
+        })
+      } catch (error) {
+        console.log(`Calendar event already exists or error occurred`)
+      }
     }
   }
 
@@ -349,9 +360,13 @@ async function main() {
     ]
 
     for (const interactionData of interactions) {
-      await prisma.interaction.create({
-        data: interactionData,
-      })
+      try {
+        await prisma.interaction.create({
+          data: interactionData,
+        })
+      } catch (error) {
+        console.log(`Interaction already exists or error occurred`)
+      }
     }
   }
 
@@ -382,9 +397,13 @@ async function main() {
   ]
 
   for (const insightData of insights) {
-    await prisma.aIInsight.create({
-      data: insightData,
-    })
+    try {
+      await prisma.aIInsight.create({
+        data: insightData,
+      })
+    } catch (error) {
+      console.log(`AI Insight already exists or error occurred`)
+    }
   }
 
   console.log('Database seed completed successfully!')
