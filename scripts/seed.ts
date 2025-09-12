@@ -1,6 +1,6 @@
 
 
-import { PrismaClient, CustomerStatus, ProductStatus, EventType, InteractionType, InteractionStatus, Priority, InsightType } from '@prisma/client'
+import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
@@ -93,7 +93,7 @@ async function main() {
       zipCode: '94105',
       country: 'USA',
       notes: 'Interested in enterprise solutions. Very technical background.',
-      status: CustomerStatus.ACTIVE,
+      status: 'ACTIVE' as any,
     },
     {
       firstName: 'Sarah',
@@ -108,7 +108,7 @@ async function main() {
       zipCode: '10001',
       country: 'USA',
       notes: 'Looking for creative collaboration tools. Budget approved.',
-      status: CustomerStatus.PROSPECT,
+      status: 'PROSPECT' as any,
     },
     {
       firstName: 'Michael',
@@ -123,7 +123,7 @@ async function main() {
       zipCode: '73301',
       country: 'USA',
       notes: 'Fast-growing startup. Need scalable solutions.',
-      status: CustomerStatus.ACTIVE,
+      status: 'ACTIVE' as any,
     },
     {
       firstName: 'Emily',
@@ -138,7 +138,7 @@ async function main() {
       zipCode: '33101',
       country: 'USA',
       notes: 'Independent consultant. Small but focused needs.',
-      status: CustomerStatus.CONVERTED,
+      status: 'CONVERTED' as any,
     },
     {
       firstName: 'David',
@@ -153,7 +153,7 @@ async function main() {
       zipCode: '98101',
       country: 'USA',
       notes: 'Large enterprise client. Multiple stakeholders involved.',
-      status: CustomerStatus.PROSPECT,
+      status: 'PROSPECT' as any,
     },
     {
       firstName: 'Lisa',
@@ -167,7 +167,7 @@ async function main() {
       zipCode: '80202',
       country: 'USA',
       notes: 'Early stage startup. Price sensitive but high potential.',
-      status: CustomerStatus.ACTIVE,
+      status: 'ACTIVE' as any,
     },
   ]
 
@@ -186,7 +186,7 @@ async function main() {
         integrations: '500+',
         support: '24/7',
       },
-      status: ProductStatus.ACTIVE,
+      status: 'ACTIVE' as any,
     },
     {
       name: 'Analytics Dashboard',
@@ -201,7 +201,7 @@ async function main() {
         real_time: true,
         api_access: true,
       },
-      status: ProductStatus.ACTIVE,
+      status: 'ACTIVE' as any,
     },
     {
       name: 'Mobile App Builder',
@@ -216,7 +216,7 @@ async function main() {
         integrations: '200+',
         publishing: 'Automated',
       },
-      status: ProductStatus.ACTIVE,
+      status: 'ACTIVE' as any,
     },
     {
       name: 'Security Suite',
@@ -231,7 +231,7 @@ async function main() {
         monitoring: '24/7',
         response: 'Automated',
       },
-      status: ProductStatus.ACTIVE,
+      status: 'ACTIVE' as any,
     },
     {
       name: 'Collaboration Hub',
@@ -246,7 +246,7 @@ async function main() {
         video_calls: 'HD quality',
         integrations: '100+',
       },
-      status: ProductStatus.ACTIVE,
+      status: 'ACTIVE' as any,
     },
   ]
 
@@ -287,7 +287,7 @@ async function main() {
         startTime: new Date(now.getTime() + 24 * 60 * 60 * 1000), // Tomorrow
         endTime: new Date(now.getTime() + 24 * 60 * 60 * 1000 + 60 * 60 * 1000), // +1 hour
         location: 'Video Conference',
-        eventType: EventType.DEMO,
+        eventType: 'DEMO' as any,
         customerId: allCustomers[0]?.id,
       },
       {
@@ -295,7 +295,7 @@ async function main() {
         description: 'Discuss pricing and implementation timeline',
         startTime: new Date(now.getTime() + 48 * 60 * 60 * 1000), // Day after tomorrow
         endTime: new Date(now.getTime() + 48 * 60 * 60 * 1000 + 30 * 60 * 1000), // +30 minutes
-        eventType: EventType.CALL,
+        eventType: 'CALL' as any,
         customerId: allCustomers[1]?.id,
       },
       {
@@ -304,7 +304,7 @@ async function main() {
         startTime: new Date(now.getTime() + 72 * 60 * 60 * 1000), // 3 days from now
         endTime: new Date(now.getTime() + 72 * 60 * 60 * 1000 + 90 * 60 * 1000), // +1.5 hours
         location: 'Client Office',
-        eventType: EventType.MEETING,
+        eventType: 'MEETING' as any,
         customerId: allCustomers[3]?.id,
       },
     ]
@@ -326,35 +326,35 @@ async function main() {
     const interactions = [
       {
         customerId: allCustomers[0]?.id,
-        type: InteractionType.EMAIL,
+        type: 'EMAIL' as any,
         subject: 'Welcome to our CRM platform',
         description: 'Sent welcome email with onboarding materials',
-        status: InteractionStatus.COMPLETED,
-        priority: Priority.MEDIUM,
+        status: 'COMPLETED' as any,
+        priority: 'MEDIUM' as any,
       },
       {
         customerId: allCustomers[1]?.id,
-        type: InteractionType.PHONE_CALL,
+        type: 'PHONE_CALL' as any,
         subject: 'Initial consultation call',
         description: 'Discussed business requirements and pain points',
-        status: InteractionStatus.COMPLETED,
-        priority: Priority.HIGH,
+        status: 'COMPLETED' as any,
+        priority: 'HIGH' as any,
       },
       {
         customerId: allCustomers[2]?.id,
-        type: InteractionType.DEMO,
+        type: 'DEMO' as any,
         subject: 'Product demonstration',
         description: 'Showed key features of our analytics platform',
-        status: InteractionStatus.IN_PROGRESS,
-        priority: Priority.HIGH,
+        status: 'IN_PROGRESS' as any,
+        priority: 'HIGH' as any,
       },
       {
         customerId: allCustomers[3]?.id,
-        type: InteractionType.MEETING,
+        type: 'MEETING' as any,
         subject: 'Contract negotiation',
         description: 'Negotiated pricing and terms for enterprise plan',
-        status: InteractionStatus.COMPLETED,
-        priority: Priority.URGENT,
+        status: 'COMPLETED' as any,
+        priority: 'URGENT' as any,
         completedAt: new Date(),
       },
     ]
@@ -374,24 +374,24 @@ async function main() {
   console.log('Creating AI insights...')
   const insights = [
     {
-      type: InsightType.FOLLOW_UP_REMINDER,
+      type: 'FOLLOW_UP_REMINDER' as any,
       title: 'Follow up with John Smith',
       description: 'Customer showed high interest in enterprise features but hasn\'t responded to recent emails. Suggest scheduling a follow-up call.',
-      priority: Priority.HIGH,
+      priority: 'HIGH' as any,
       actionRequired: true,
     },
     {
-      type: InsightType.SALES_OPPORTUNITY,
+      type: 'SALES_OPPORTUNITY' as any,
       title: 'Upsell opportunity detected',
       description: 'Sarah Wilson\'s company has grown 50% this quarter. They might need additional licenses.',
-      priority: Priority.MEDIUM,
+      priority: 'MEDIUM' as any,
       actionRequired: true,
     },
     {
-      type: InsightType.CUSTOMER_BEHAVIOR,
+      type: 'CUSTOMER_BEHAVIOR' as any,
       title: 'Usage pattern analysis',
       description: 'Michael Chen\'s team is using 90% of their current plan capacity. Proactive upgrade conversation recommended.',
-      priority: Priority.MEDIUM,
+      priority: 'MEDIUM' as any,
       actionRequired: false,
     },
   ]
