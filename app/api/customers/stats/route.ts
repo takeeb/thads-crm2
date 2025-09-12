@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     })
 
     // Group customers by month for the last 12 months
-    const monthlyCustomers = monthlyStats.reduce((acc, customer) => {
+    const monthlyCustomers = monthlyStats.reduce((acc: Record<string, number>, customer) => {
       const month = customer.createdAt.toISOString().substring(0, 7) // YYYY-MM
       acc[month] = (acc[month] || 0) + 1
       return acc
@@ -62,13 +62,13 @@ export async function GET(request: NextRequest) {
 
     const stats = {
       totalCustomers,
-      customersByStatus: customersByStatus.reduce((acc, item) => {
+      customersByStatus: customersByStatus.reduce((acc: Record<string, number>, item) => {
         acc[item.status] = item._count.status
         return acc
       }, {} as Record<string, number>),
       recentCustomers,
       totalInteractions,
-      interactionsByType: interactionsByType.reduce((acc, item) => {
+      interactionsByType: interactionsByType.reduce((acc: Record<string, number>, item) => {
         acc[item.type] = item._count.type
         return acc
       }, {} as Record<string, number>),
