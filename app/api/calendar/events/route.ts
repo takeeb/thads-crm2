@@ -1,8 +1,28 @@
 
+
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleCalendarService } from '@/lib/google-calendar'
+import { calendar_v3 } from 'googleapis'
 
 export const dynamic = "force-dynamic"
+
+interface GoogleCalendarEvent extends calendar_v3.Schema$Event {
+  id?: string
+  summary?: string | null
+  description?: string | null
+  start?: {
+    dateTime?: string | null
+    date?: string | null
+  } | null
+  end?: {
+    dateTime?: string | null
+    date?: string | null
+  } | null
+  location?: string | null
+  attendees?: Array<{
+    email?: string | null
+  }> | null
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,14 +42,14 @@ export async function GET(request: NextRequest) {
     const events = await calendarService.getEvents(calendarId)
 
     // Transform Google Calendar events to our format
-    const transformedEvents = events.map((event: any) => ({
+    const transformedEvents = events.map((event: GoogleCalendarEvent) => ({
       id: event.id,
       title: event.summary,
       description: event.description,
       startTime: event.start?.dateTime || event.start?.date,
       endTime: event.end?.dateTime || event.end?.date,
       location: event.location,
-      attendees: event.attendees?.map((attendee: any) => attendee.email) || [],
+      attendees: event.attendees?.map((attendee: { email?: string | null }) => attendee.email).filter(Boolean) || [],
       googleEventId: event.id
     }))
 

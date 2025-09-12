@@ -5,6 +5,24 @@ import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
 
+interface CustomerStatusGroup {
+  status: string
+  _count: {
+    status: number
+  }
+}
+
+interface InteractionTypeGroup {
+  type: string
+  _count: {
+    type: number
+  }
+}
+
+interface CustomerWithCreatedAt {
+  createdAt: Date
+}
+
 export async function GET(request: NextRequest) {
   try {
     const totalCustomers = await prisma.customer.count()
@@ -54,7 +72,7 @@ export async function GET(request: NextRequest) {
     })
 
     // Group customers by month for the last 12 months
-    const monthlyCustomers = monthlyStats.reduce((acc: Record<string, number>, customer) => {
+    const monthlyCustomers = monthlyStats.reduce((acc: Record<string, number>, customer: CustomerWithCreatedAt) => {
       const month = customer.createdAt.toISOString().substring(0, 7) // YYYY-MM
       acc[month] = (acc[month] || 0) + 1
       return acc
@@ -62,13 +80,13 @@ export async function GET(request: NextRequest) {
 
     const stats = {
       totalCustomers,
-      customersByStatus: customersByStatus.reduce((acc: Record<string, number>, item) => {
+      customersByStatus: customersByStatus.reduce((acc: Record<string, number>, item: CustomerStatusGroup) => {
         acc[item.status] = item._count.status
         return acc
       }, {} as Record<string, number>),
       recentCustomers,
       totalInteractions,
-      interactionsByType: interactionsByType.reduce((acc: Record<string, number>, item) => {
+      interactionsByType: interactionsByType.reduce((acc: Record<string, number>, item: InteractionTypeGroup) => {
         acc[item.type] = item._count.type
         return acc
       }, {} as Record<string, number>),

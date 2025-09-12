@@ -1,5 +1,6 @@
 
-import { google } from 'googleapis'
+
+import { google, calendar_v3, Auth } from 'googleapis'
 
 export interface CalendarEvent {
   id?: string
@@ -12,8 +13,8 @@ export interface CalendarEvent {
 }
 
 export class GoogleCalendarService {
-  private auth: any
-  private calendar: any
+  private auth: Auth.OAuth2Client
+  private calendar: calendar_v3.Calendar
 
   constructor(accessToken: string) {
     this.auth = new google.auth.OAuth2()
@@ -37,7 +38,7 @@ export class GoogleCalendarService {
             dateTime: event.endTime,
             timeZone: 'UTC'
           },
-          attendees: event.attendees?.map(email => ({ email })),
+          attendees: event.attendees?.map((email: string) => ({ email })),
         },
       })
       return response.data
@@ -64,7 +65,7 @@ export class GoogleCalendarService {
             dateTime: event.endTime,
             timeZone: 'UTC'
           },
-          attendees: event.attendees?.map(email => ({ email })),
+          attendees: event.attendees?.map((email: string) => ({ email })),
         },
       })
       return response.data
@@ -87,7 +88,7 @@ export class GoogleCalendarService {
     }
   }
 
-  async getEvents(calendarId: string, timeMin?: string, timeMax?: string) {
+  async getEvents(calendarId: string, timeMin?: string, timeMax?: string): Promise<calendar_v3.Schema$Event[]> {
     try {
       const response = await this.calendar.events.list({
         calendarId: calendarId || 'primary',
@@ -103,7 +104,7 @@ export class GoogleCalendarService {
     }
   }
 
-  async getCalendars() {
+  async getCalendars(): Promise<calendar_v3.Schema$CalendarListEntry[]> {
     try {
       const response = await this.calendar.calendarList.list()
       return response.data.items || []
