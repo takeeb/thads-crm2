@@ -1,8 +1,10 @@
 
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/db'
+import { PrismaClient } from '@prisma/client'
 
 export const dynamic = "force-dynamic"
+
+const prisma = new PrismaClient()
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,9 +13,18 @@ export async function GET(request: NextRequest) {
 
     const [
       totalCustomers,
+      activeCustomers,
+      prospectCustomers,
       newThisMonth,
+      customersByStatus,
     ] = await Promise.all([
       prisma.customer.count(),
+      prisma.customer.count({
+        where: { status: 'ACTIVE' },
+      }),
+      prisma.customer.count({
+        where: { status: 'PROSPECT' },
+      }),
       prisma.customer.count({
         where: {
           createdAt: {
@@ -21,13 +32,21 @@ export async function GET(request: NextRequest) {
           },
         },
       }),
+      prisma.customer.groupBy({
+        by: ['status'],
+        _count: true,
+      }),
     ])
 
     const stats = {
       totalCustomers,
-      activeCustomers: totalCustomers, // Simplified for now
-      prospectCustomers: 0, // Will add when status field is implemented
+      activeCustomers,
+      prospectCustomers,
       newThisMonth,
+      customersByStatus: customersByStatus?.reduce((acc: any, item: { status: string | null; _count: number }) => {
+        acc[item?.status ?? 'UNKNOWN'] = item?._count ?? 0
+        return acc
+      }, {}),
     }
 
     return NextResponse.json(stats)

@@ -1,170 +1,393 @@
 
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient, CustomerStatus, ProductStatus, EventType, InteractionType, InteractionStatus, Priority, InsightType } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
 
 async function main() {
-  console.log('🌱 Starting seed...')
+  console.log('Starting database seed...')
 
+  // Create test user for authentication
+  console.log('Creating test user...')
   try {
-    // Create a default user
-    const hashedPassword = await bcrypt.hash('admin123', 12)
-    
-    const user = await prisma.user.upsert({
-      where: { email: 'admin@thadscrm.com' },
+    const hashedPassword = await bcrypt.hash('johndoe123', 12)
+    await prisma.user.upsert({
+      where: { email: 'john@doe.com' },
       update: {},
       create: {
-        email: 'admin@thadscrm.com',
-        name: 'Admin User',
+        email: 'john@doe.com',
         password: hashedPassword,
+        name: 'John Doe',
       },
     })
-    console.log('✅ Created admin user:', user.email)
-
-    // Create some sample product categories
-    const techCategory = await prisma.productCategory.upsert({
-      where: { name: 'Technology' },
-      update: {},
-      create: {
-        name: 'Technology',
-        description: 'Tech products and services',
-        color: '#3B82F6',
-      },
-    })
-
-    const servicesCategory = await prisma.productCategory.upsert({
-      where: { name: 'Services' },
-      update: {},
-      create: {
-        name: 'Services',
-        description: 'Professional services',
-        color: '#10B981',
-      },
-    })
-
-    console.log('✅ Created product categories')
-
-    // Create some sample products
-    await prisma.product.upsert({
-      where: { sku: 'TECH-001' },
-      update: {},
-      create: {
-        name: 'MacBook Pro 16"',
-        description: 'High-performance laptop for professionals',
-        categoryId: techCategory.id,
-        sku: 'TECH-001',
-        price: 2499.00,
-        cost: 1999.00,
-        status: 'ACTIVE',
-      },
-    })
-
-    await prisma.product.upsert({
-      where: { sku: 'SERV-001' },
-      update: {},
-      create: {
-        name: 'Web Development',
-        description: 'Custom web development services',
-        categoryId: servicesCategory.id,
-        sku: 'SERV-001',
-        price: 5000.00,
-        cost: 3000.00,
-        status: 'ACTIVE',
-      },
-    })
-
-    console.log('✅ Created sample products')
-
-    // Create some sample customers
-    await prisma.customer.upsert({
-      where: { email: 'john.doe@example.com' },
-      update: {},
-      create: {
-        firstName: 'John',
-        lastName: 'Doe',
-        email: 'john.doe@example.com',
-        phone: '+1 (555) 123-4567',
-        company: 'Acme Corporation',
-        position: 'CEO',
-        address: '123 Business St',
-        city: 'New York',
-        state: 'NY',
-        zipCode: '10001',
-        country: 'United States',
-        status: 'ACTIVE',
-        monthlyIncome: 15000.00,
-        annualIncome: 180000.00,
-        additionalIncome: 50000.00,
-        notes: 'High-value customer, interested in tech solutions.',
-      },
-    })
-
-    await prisma.customer.upsert({
-      where: { email: 'sarah.wilson@techcorp.com' },
-      update: {},
-      create: {
-        firstName: 'Sarah',
-        lastName: 'Wilson',
-        email: 'sarah.wilson@techcorp.com',
-        phone: '+1 (555) 987-6543',
-        company: 'TechCorp Inc.',
-        position: 'CTO',
-        address: '456 Innovation Ave',
-        city: 'San Francisco',
-        state: 'CA',
-        zipCode: '94105',
-        country: 'United States',
-        status: 'PROSPECT',
-        monthlyIncome: 12000.00,
-        annualIncome: 144000.00,
-        additionalIncome: 30000.00,
-        notes: 'Evaluating our web development services.',
-      },
-    })
-
-    console.log('✅ Created sample customers')
-
-    // Create some sample calendar events
-    const customers = await prisma.customer.findMany()
-    if (customers.length > 0) {
-      await prisma.calendarEvent.create({
-        data: {
-          title: 'Product Demo - MacBook Pro',
-          description: 'Demonstrate MacBook Pro features and capabilities',
-          startTime: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // Next week
-          endTime: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000), // +1 hour
-          eventType: 'DEMO',
-          status: 'SCHEDULED',
-          customerId: customers[0].id,
-        },
-      })
-
-      console.log('✅ Created sample calendar event')
-    }
-
-    // Create some sample interactions
-    if (customers.length > 0) {
-      await prisma.interaction.create({
-        data: {
-          customerId: customers[0].id,
-          type: 'EMAIL',
-          subject: 'Welcome to Thad\'s CRM',
-          description: 'Initial welcome email sent to new customer',
-          status: 'COMPLETED',
-          priority: 'MEDIUM',
-        },
-      })
-
-      console.log('✅ Created sample interaction')
-    }
-
-    console.log('🎉 Seed completed successfully!')
-
+    console.log('Test user created successfully')
   } catch (error) {
-    console.error('❌ Error during seed:', error)
-    throw error
+    console.log('Test user already exists or error occurred')
   }
+
+  // Create product categories first
+  console.log('Creating product categories...')
+  const categories = [
+    {
+      name: 'Software',
+      description: 'Software solutions and applications',
+      color: '#3B82F6',
+      isActive: true,
+    },
+    {
+      name: 'Analytics',
+      description: 'Business intelligence and reporting tools',
+      color: '#8B5CF6',
+      isActive: true,
+    },
+    {
+      name: 'Development Tools',
+      description: 'Development and programming tools',
+      color: '#22C55E',
+      isActive: true,
+    },
+    {
+      name: 'Security',
+      description: 'Cybersecurity and protection solutions',
+      color: '#EF4444',
+      isActive: true,
+    },
+    {
+      name: 'Productivity',
+      description: 'Productivity and collaboration tools',
+      color: '#F59E0B',
+      isActive: true,
+    },
+  ]
+
+  const createdCategories = []
+  for (const categoryData of categories) {
+    const category = await prisma.productCategory.create({
+      data: categoryData,
+    })
+    createdCategories.push(category)
+  }
+
+  // Sample customers
+  const customers = [
+    {
+      firstName: 'John',
+      lastName: 'Smith',
+      email: 'john.smith@techcorp.com',
+      phone: '+1 (555) 123-4567',
+      company: 'TechCorp Inc.',
+      position: 'CTO',
+      address: '123 Tech Street',
+      city: 'San Francisco',
+      state: 'CA',
+      zipCode: '94105',
+      country: 'USA',
+      notes: 'Interested in enterprise solutions. Very technical background.',
+      tags: ['enterprise', 'technical', 'decision-maker'],
+      status: CustomerStatus.ACTIVE,
+    },
+    {
+      firstName: 'Sarah',
+      lastName: 'Wilson',
+      email: 'sarah@designstudio.co',
+      phone: '+1 (555) 987-6543',
+      company: 'Design Studio Co.',
+      position: 'Creative Director',
+      address: '456 Design Avenue',
+      city: 'New York',
+      state: 'NY',
+      zipCode: '10001',
+      country: 'USA',
+      notes: 'Looking for creative collaboration tools. Budget approved.',
+      tags: ['creative', 'budget-approved', 'collaboration'],
+      status: CustomerStatus.PROSPECT,
+    },
+    {
+      firstName: 'Michael',
+      lastName: 'Chen',
+      email: 'michael.chen@innovate.io',
+      phone: '+1 (555) 456-7890',
+      company: 'Innovate.io',
+      position: 'Product Manager',
+      address: '789 Innovation Blvd',
+      city: 'Austin',
+      state: 'TX',
+      zipCode: '73301',
+      country: 'USA',
+      notes: 'Fast-growing startup. Need scalable solutions.',
+      tags: ['startup', 'scalable', 'growth'],
+      status: CustomerStatus.ACTIVE,
+    },
+    {
+      firstName: 'Emily',
+      lastName: 'Rodriguez',
+      email: 'emily.rodriguez@consulting.com',
+      phone: '+1 (555) 321-9876',
+      company: 'Rodriguez Consulting',
+      position: 'Founder',
+      address: '321 Business Plaza',
+      city: 'Miami',
+      state: 'FL',
+      zipCode: '33101',
+      country: 'USA',
+      notes: 'Independent consultant. Small but focused needs.',
+      tags: ['consultant', 'small-business', 'focused'],
+      status: CustomerStatus.CONVERTED,
+    },
+    {
+      firstName: 'David',
+      lastName: 'Thompson',
+      email: 'david@globaltech.com',
+      phone: '+1 (555) 654-3210',
+      company: 'Global Tech Solutions',
+      position: 'VP Sales',
+      address: '654 Global Way',
+      city: 'Seattle',
+      state: 'WA',
+      zipCode: '98101',
+      country: 'USA',
+      notes: 'Large enterprise client. Multiple stakeholders involved.',
+      tags: ['enterprise', 'large-deal', 'multiple-stakeholders'],
+      status: CustomerStatus.PROSPECT,
+    },
+    {
+      firstName: 'Lisa',
+      lastName: 'Anderson',
+      email: 'lisa.anderson@startup.co',
+      phone: '+1 (555) 789-0123',
+      company: 'Anderson Startup Co.',
+      position: 'CEO',
+      city: 'Denver',
+      state: 'CO',
+      zipCode: '80202',
+      country: 'USA',
+      notes: 'Early stage startup. Price sensitive but high potential.',
+      tags: ['startup', 'price-sensitive', 'high-potential'],
+      status: CustomerStatus.ACTIVE,
+    },
+  ]
+
+  // Sample products
+  const products = [
+    {
+      name: 'CRM Pro Suite',
+      description: 'Enterprise-grade customer relationship management platform',
+      categoryId: createdCategories.find(c => c.name === 'Software')?.id,
+      sku: 'CRM-PRO-001',
+      price: 299.99,
+      cost: 89.99,
+      tags: ['enterprise', 'crm', 'saas'],
+      specifications: {
+        users: 'Unlimited',
+        storage: '1TB',
+        integrations: '500+',
+        support: '24/7',
+      },
+      status: ProductStatus.ACTIVE,
+    },
+    {
+      name: 'Analytics Dashboard',
+      description: 'Advanced business intelligence and reporting tool',
+      categoryId: createdCategories.find(c => c.name === 'Analytics')?.id,
+      sku: 'ANALYTICS-001',
+      price: 199.99,
+      cost: 59.99,
+      tags: ['analytics', 'bi', 'reporting'],
+      specifications: {
+        dashboards: 'Custom',
+        data_sources: '50+',
+        real_time: true,
+        api_access: true,
+      },
+      status: ProductStatus.ACTIVE,
+    },
+    {
+      name: 'Mobile App Builder',
+      description: 'No-code mobile application development platform',
+      categoryId: createdCategories.find(c => c.name === 'Development Tools')?.id,
+      sku: 'MOBILE-BUILDER-001',
+      price: 149.99,
+      cost: 44.99,
+      tags: ['mobile', 'no-code', 'development'],
+      specifications: {
+        platforms: ['iOS', 'Android'],
+        templates: '100+',
+        integrations: '200+',
+        publishing: 'Automated',
+      },
+      status: ProductStatus.ACTIVE,
+    },
+    {
+      name: 'Security Suite',
+      description: 'Comprehensive cybersecurity solution for businesses',
+      categoryId: createdCategories.find(c => c.name === 'Security')?.id,
+      sku: 'SECURITY-001',
+      price: 399.99,
+      cost: 119.99,
+      tags: ['security', 'cybersecurity', 'protection'],
+      specifications: {
+        threat_detection: 'AI-powered',
+        compliance: 'SOC2, GDPR',
+        monitoring: '24/7',
+        response: 'Automated',
+      },
+      status: ProductStatus.ACTIVE,
+    },
+    {
+      name: 'Collaboration Hub',
+      description: 'Team productivity and collaboration platform',
+      categoryId: createdCategories.find(c => c.name === 'Productivity')?.id,
+      sku: 'COLLAB-001',
+      price: 99.99,
+      cost: 29.99,
+      tags: ['collaboration', 'productivity', 'team'],
+      specifications: {
+        team_size: 'Unlimited',
+        file_sharing: '10GB',
+        video_calls: 'HD quality',
+        integrations: '100+',
+      },
+      status: ProductStatus.ACTIVE,
+    },
+  ]
+
+  // Create customers
+  console.log('Creating customers...')
+  for (const customerData of customers) {
+    await prisma.customer.create({
+      data: customerData,
+    })
+  }
+
+  // Create products
+  console.log('Creating products...')
+  for (const productData of products) {
+    await prisma.product.create({
+      data: productData,
+    })
+  }
+
+  // Create some calendar events
+  console.log('Creating calendar events...')
+  const allCustomers = await prisma.customer.findMany()
+  
+  if (allCustomers?.length > 0) {
+    const now = new Date()
+    const events = [
+      {
+        title: 'Product Demo - CRM Pro Suite',
+        description: 'Demonstration of enterprise features',
+        startTime: new Date(now.getTime() + 24 * 60 * 60 * 1000), // Tomorrow
+        endTime: new Date(now.getTime() + 24 * 60 * 60 * 1000 + 60 * 60 * 1000), // +1 hour
+        location: 'Video Conference',
+        eventType: EventType.DEMO,
+        customerId: allCustomers[0]?.id,
+      },
+      {
+        title: 'Follow-up Call',
+        description: 'Discuss pricing and implementation timeline',
+        startTime: new Date(now.getTime() + 48 * 60 * 60 * 1000), // Day after tomorrow
+        endTime: new Date(now.getTime() + 48 * 60 * 60 * 1000 + 30 * 60 * 1000), // +30 minutes
+        eventType: EventType.CALL,
+        customerId: allCustomers[1]?.id,
+      },
+      {
+        title: 'Contract Review Meeting',
+        description: 'Review contract terms and finalize agreement',
+        startTime: new Date(now.getTime() + 72 * 60 * 60 * 1000), // 3 days from now
+        endTime: new Date(now.getTime() + 72 * 60 * 60 * 1000 + 90 * 60 * 1000), // +1.5 hours
+        location: 'Client Office',
+        eventType: EventType.MEETING,
+        customerId: allCustomers[3]?.id,
+      },
+    ]
+
+    for (const eventData of events) {
+      await prisma.calendarEvent.create({
+        data: eventData,
+      })
+    }
+  }
+
+  // Create some interactions
+  console.log('Creating interactions...')
+  if (allCustomers?.length > 0) {
+    const interactions = [
+      {
+        customerId: allCustomers[0]?.id,
+        type: InteractionType.EMAIL,
+        subject: 'Welcome to our CRM platform',
+        description: 'Sent welcome email with onboarding materials',
+        status: InteractionStatus.COMPLETED,
+        priority: Priority.MEDIUM,
+      },
+      {
+        customerId: allCustomers[1]?.id,
+        type: InteractionType.PHONE_CALL,
+        subject: 'Initial consultation call',
+        description: 'Discussed business requirements and pain points',
+        status: InteractionStatus.COMPLETED,
+        priority: Priority.HIGH,
+      },
+      {
+        customerId: allCustomers[2]?.id,
+        type: InteractionType.DEMO,
+        subject: 'Product demonstration',
+        description: 'Showed key features of our analytics platform',
+        status: InteractionStatus.IN_PROGRESS,
+        priority: Priority.HIGH,
+      },
+      {
+        customerId: allCustomers[3]?.id,
+        type: InteractionType.MEETING,
+        subject: 'Contract negotiation',
+        description: 'Negotiated pricing and terms for enterprise plan',
+        status: InteractionStatus.COMPLETED,
+        priority: Priority.URGENT,
+        completedAt: new Date(),
+      },
+    ]
+
+    for (const interactionData of interactions) {
+      await prisma.interaction.create({
+        data: interactionData,
+      })
+    }
+  }
+
+  // Create some AI insights
+  console.log('Creating AI insights...')
+  const insights = [
+    {
+      type: InsightType.FOLLOW_UP_REMINDER,
+      title: 'Follow up with John Smith',
+      description: 'Customer showed high interest in enterprise features but hasn\'t responded to recent emails. Suggest scheduling a follow-up call.',
+      priority: Priority.HIGH,
+      actionRequired: true,
+    },
+    {
+      type: InsightType.SALES_OPPORTUNITY,
+      title: 'Upsell opportunity detected',
+      description: 'Sarah Wilson\'s company has grown 50% this quarter. They might need additional licenses.',
+      priority: Priority.MEDIUM,
+      actionRequired: true,
+    },
+    {
+      type: InsightType.CUSTOMER_BEHAVIOR,
+      title: 'Usage pattern analysis',
+      description: 'Michael Chen\'s team is using 90% of their current plan capacity. Proactive upgrade conversation recommended.',
+      priority: Priority.MEDIUM,
+      actionRequired: false,
+    },
+  ]
+
+  for (const insightData of insights) {
+    await prisma.aIInsight.create({
+      data: insightData,
+    })
+  }
+
+  console.log('Database seed completed successfully!')
 }
 
 main()

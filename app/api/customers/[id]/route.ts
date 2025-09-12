@@ -1,8 +1,10 @@
 
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/db'
+import { PrismaClient } from '@prisma/client'
 
 export const dynamic = "force-dynamic"
+
+const prisma = new PrismaClient()
 
 export async function GET(
   request: NextRequest,
@@ -13,6 +15,35 @@ export async function GET(
 
     const customer = await prisma.customer.findUnique({
       where: { id },
+      include: {
+        interactions: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+        calendarEvents: {
+          orderBy: { startTime: 'desc' },
+        },
+        files: {
+          include: {
+            file: true,
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+        _count: {
+          select: {
+            interactions: true,
+            calendarEvents: true,
+            files: true,
+          },
+        },
+      },
     })
 
     if (!customer) {
@@ -46,13 +77,17 @@ export async function PUT(
       email,
       phone,
       company,
-      jobTitle,
+      position,
       address,
       city,
       state,
-      zip,
+      zipCode,
       country,
       notes,
+      status,
+      monthlyIncome,
+      annualIncome,
+      additionalIncome,
     } = body
 
     // Check if email already exists for another customer
@@ -77,13 +112,26 @@ export async function PUT(
         email,
         phone,
         company,
-        jobTitle,
+        position,
         address,
         city,
         state,
-        zip,
+        zipCode,
         country,
         notes,
+        status,
+        monthlyIncome: monthlyIncome ? parseFloat(monthlyIncome.toString()) : null,
+        annualIncome: annualIncome ? parseFloat(annualIncome.toString()) : null,
+        additionalIncome: additionalIncome ? parseFloat(additionalIncome.toString()) : null,
+      },
+      include: {
+        _count: {
+          select: {
+            interactions: true,
+            calendarEvents: true,
+            files: true,
+          },
+        },
       },
     })
 
