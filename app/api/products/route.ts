@@ -1,10 +1,8 @@
 
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
-
-const prisma = new PrismaClient()
 
 // GET /api/products - Get all products
 export async function GET(request: NextRequest) {
@@ -12,7 +10,6 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request?.url ?? '')
     const search = searchParams?.get('search') ?? ''
     const categoryId = searchParams?.get('categoryId') ?? ''
-    const status = searchParams?.get('status') ?? ''
     const limit = parseInt(searchParams?.get('limit') ?? '50')
     const offset = parseInt(searchParams?.get('offset') ?? '0')
 
@@ -30,10 +27,6 @@ export async function GET(request: NextRequest) {
       where.categoryId = categoryId
     }
 
-    if (status && status !== 'all') {
-      where.status = status
-    }
-
     const [products, totalCount] = await Promise.all([
       prisma.product.findMany({
         where,
@@ -46,19 +39,6 @@ export async function GET(request: NextRequest) {
               id: true,
               name: true,
               color: true,
-            },
-          },
-          files: {
-            include: {
-              file: true,
-            },
-            take: 5,
-          },
-          _count: {
-            select: {
-              customerAllocations: true,
-              interactions: true,
-              files: true,
             },
           },
         },
@@ -92,8 +72,6 @@ export async function POST(request: NextRequest) {
       sku,
       price,
       cost,
-      specifications,
-      status = 'ACTIVE'
     } = body
 
     if (!name?.trim()) {
@@ -137,10 +115,8 @@ export async function POST(request: NextRequest) {
         description: description?.trim() || null,
         categoryId: categoryId || null,
         sku: sku?.trim() || null,
-        price: price ? parseFloat(price.toString()) : null,
-        cost: cost ? parseFloat(cost.toString()) : null,
-        specifications: specifications || null,
-        status,
+        price: price ? parseFloat(price.toString()) : 0,
+        cost: cost ? parseFloat(cost.toString()) : 0,
       },
       include: {
         category: {
@@ -148,13 +124,6 @@ export async function POST(request: NextRequest) {
             id: true,
             name: true,
             color: true,
-          },
-        },
-        _count: {
-          select: {
-            customerAllocations: true,
-            interactions: true,
-            files: true,
           },
         },
       },

@@ -1,29 +1,14 @@
 
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
-
-const prisma = new PrismaClient()
 
 // GET /api/products/categories - Get all product categories
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request?.url ?? '')
-    const includeInactive = searchParams?.get('includeInactive') === 'true'
-
-    const where = includeInactive ? {} : { isActive: true }
-
     const categories = await prisma.productCategory.findMany({
-      where,
       orderBy: { name: 'asc' },
-      include: {
-        _count: {
-          select: {
-            products: true,
-          },
-        },
-      },
     })
 
     return NextResponse.json({ categories })
@@ -45,7 +30,6 @@ export async function POST(request: NextRequest) {
       name,
       description,
       color = '#6B7280',
-      isActive = true
     } = body
 
     if (!name?.trim()) {
@@ -55,31 +39,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Check if category name already exists
-    const existingCategory = await prisma.productCategory.findUnique({
-      where: { name: name.trim() },
-    })
-
-    if (existingCategory) {
-      return NextResponse.json(
-        { error: 'A category with this name already exists' },
-        { status: 400 }
-      )
-    }
-
     const category = await prisma.productCategory.create({
       data: {
         name: name.trim(),
         description: description?.trim() || null,
         color: color || '#6B7280',
-        isActive,
-      },
-      include: {
-        _count: {
-          select: {
-            products: true,
-          },
-        },
       },
     })
 

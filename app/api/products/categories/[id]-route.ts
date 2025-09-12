@@ -1,10 +1,8 @@
 
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
-
-const prisma = new PrismaClient()
 
 // GET /api/products/categories/[id] - Get single category
 export async function GET(
@@ -16,24 +14,6 @@ export async function GET(
 
     const category = await prisma.productCategory.findUnique({
       where: { id },
-      include: {
-        products: {
-          take: 10,
-          orderBy: { updatedAt: 'desc' },
-          select: {
-            id: true,
-            name: true,
-            sku: true,
-            price: true,
-            status: true,
-          },
-        },
-        _count: {
-          select: {
-            products: true,
-          },
-        },
-      },
     })
 
     if (!category) {
@@ -66,7 +46,6 @@ export async function PUT(
       name,
       description,
       color,
-      isActive
     } = body
 
     // Check if category exists
@@ -81,34 +60,12 @@ export async function PUT(
       )
     }
 
-    // Check if name conflicts with another category (if changing name)
-    if (name && name.trim() !== existingCategory.name) {
-      const conflictingCategory = await prisma.productCategory.findUnique({
-        where: { name: name.trim() },
-      })
-
-      if (conflictingCategory && conflictingCategory.id !== id) {
-        return NextResponse.json(
-          { error: 'A category with this name already exists' },
-          { status: 400 }
-        )
-      }
-    }
-
     const category = await prisma.productCategory.update({
       where: { id },
       data: {
         name: name?.trim() ?? existingCategory.name,
         description: description !== undefined ? (description?.trim() || null) : existingCategory.description,
         color: color ?? existingCategory.color,
-        isActive: isActive !== undefined ? isActive : existingCategory.isActive,
-      },
-      include: {
-        _count: {
-          select: {
-            products: true,
-          },
-        },
       },
     })
 
@@ -133,27 +90,12 @@ export async function DELETE(
     // Check if category exists
     const existingCategory = await prisma.productCategory.findUnique({
       where: { id },
-      include: {
-        _count: {
-          select: {
-            products: true,
-          },
-        },
-      },
     })
 
     if (!existingCategory) {
       return NextResponse.json(
         { error: 'Category not found' },
         { status: 404 }
-      )
-    }
-
-    // Check if category has products (prevent deletion if it has products)
-    if (existingCategory._count.products > 0) {
-      return NextResponse.json(
-        { error: `Cannot delete category that contains ${existingCategory._count.products} product(s). Please move or delete all products first.` },
-        { status: 400 }
       )
     }
 

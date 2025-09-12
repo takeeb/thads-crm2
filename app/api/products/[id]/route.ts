@@ -1,10 +1,8 @@
 
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
-
-const prisma = new PrismaClient()
 
 // GET /api/products/[id] - Get single product
 export async function GET(
@@ -23,37 +21,6 @@ export async function GET(
             name: true,
             color: true,
             description: true,
-          },
-        },
-        files: {
-          include: {
-            file: true,
-          },
-          orderBy: { createdAt: 'desc' },
-        },
-        customerAllocations: {
-          include: {
-            customer: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-                company: true,
-              },
-            },
-          },
-          orderBy: { createdAt: 'desc' },
-        },
-        interactions: {
-          orderBy: { createdAt: 'desc' },
-          take: 10,
-        },
-        _count: {
-          select: {
-            customerAllocations: true,
-            interactions: true,
-            files: true,
           },
         },
       },
@@ -92,8 +59,6 @@ export async function PUT(
       sku,
       price,
       cost,
-      specifications,
-      status
     } = body
 
     // Check if product exists
@@ -143,10 +108,8 @@ export async function PUT(
         description: description !== undefined ? (description?.trim() || null) : existingProduct.description,
         categoryId: categoryId !== undefined ? (categoryId || null) : existingProduct.categoryId,
         sku: sku !== undefined ? (sku?.trim() || null) : existingProduct.sku,
-        price: price !== undefined ? (price ? parseFloat(price.toString()) : null) : existingProduct.price,
-        cost: cost !== undefined ? (cost ? parseFloat(cost.toString()) : null) : existingProduct.cost,
-        specifications: specifications !== undefined ? specifications : existingProduct.specifications,
-        status: status ?? existingProduct.status,
+        price: price !== undefined ? (price ? parseFloat(price.toString()) : 0) : existingProduct.price,
+        cost: cost !== undefined ? (cost ? parseFloat(cost.toString()) : 0) : existingProduct.cost,
       },
       include: {
         category: {
@@ -154,13 +117,6 @@ export async function PUT(
             id: true,
             name: true,
             color: true,
-          },
-        },
-        _count: {
-          select: {
-            customerAllocations: true,
-            interactions: true,
-            files: true,
           },
         },
       },
@@ -187,29 +143,12 @@ export async function DELETE(
     // Check if product exists
     const existingProduct = await prisma.product.findUnique({
       where: { id },
-      include: {
-        _count: {
-          select: {
-            customerAllocations: true,
-            interactions: true,
-            files: true,
-          },
-        },
-      },
     })
 
     if (!existingProduct) {
       return NextResponse.json(
         { error: 'Product not found' },
         { status: 404 }
-      )
-    }
-
-    // Check if product has allocations (prevent deletion if it has customer allocations)
-    if (existingProduct._count.customerAllocations > 0) {
-      return NextResponse.json(
-        { error: 'Cannot delete product that is allocated to customers. Please remove all customer allocations first.' },
-        { status: 400 }
       )
     }
 
