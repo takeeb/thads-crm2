@@ -1,31 +1,30 @@
 
+
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
 
-const prisma = new PrismaClient()
-
-// GET /api/products/categories/[id] - Get single category
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
-
     const category = await prisma.productCategory.findUnique({
-      where: { id },
+      where: { id: params.id },
       include: {
         products: {
-          take: 10,
-          orderBy: { updatedAt: 'desc' },
-          select: {
-            id: true,
-            name: true,
-            sku: true,
-            price: true,
-            status: true,
+          include: {
+            _count: {
+              select: {
+                customerAllocations: true,
+                interactions: true,
+                files: true,
+              },
+            },
+          },
+          orderBy: {
+            name: 'asc',
           },
         },
         _count: {
@@ -38,72 +37,78 @@ export async function GET(
 
     if (!category) {
       return NextResponse.json(
-        { error: 'Category not found' },
+        { error: 'Product category not found' },
         { status: 404 }
       )
     }
 
     return NextResponse.json(category)
   } catch (error) {
-    console.error('Error fetching category:', error)
+    console.error('Error fetching product category:', error)
     return NextResponse.json(
-      { error: 'Failed to fetch category' },
+      { error: 'Failed to fetch product category' },
       { status: 500 }
     )
   }
 }
 
-// PUT /api/products/categories/[id] - Update category
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
     const body = await request.json()
-    
-    const {
-      name,
-      description,
-      color,
-      isActive
-    } = body
+    const { name, description, color, isActive } = body
 
     // Check if category exists
     const existingCategory = await prisma.productCategory.findUnique({
-      where: { id },
+      where: { id: params.id },
     })
 
     if (!existingCategory) {
       return NextResponse.json(
-        { error: 'Category not found' },
+        { error: 'Product category not found' },
         { status: 404 }
       )
     }
 
-    // Check if name conflicts with another category (if changing name)
-    if (name && name.trim() !== existingCategory.name) {
-      const conflictingCategory = await prisma.productCategory.findUnique({
-        where: { name: name.trim() },
+    // Check if name is being changed and if it conflicts with another category
+    if (name && name !== existingCategory.name) {
+      const nameConflict = await prisma.productCategory.findUnique({
+        where: { name },
       })
 
-      if (conflictingCategory && conflictingCategory.id !== id) {
+      if (nameConflict) {
         return NextResponse.json(
-          { error: 'A category with this name already exists' },
-          { status: 400 }
+          { error: 'Another category with this name already exists' },
+          { status: 409 }
         )
       }
     }
 
     const category = await prisma.productCategory.update({
-      where: { id },
+      where: { id: params.id },
       data: {
-        name: name?.trim() ?? existingCategory.name,
-        description: description !== undefined ? (description?.trim() || null) : existingCategory.description,
-        color: color ?? existingCategory.color,
-        isActive: isActive !== undefined ? isActive : existingCategory.isActive,
+        name,
+        description,
+        color,
+        isActive,
       },
       include: {
+        products: {
+          include: {
+            _count: {
+              select: {
+                customerAllocations: true,
+                interactions: true,
+                files: true,
+              },
+            },
+          },
+          orderBy: {
+            name: 'asc',
+          },
+        },
         _count: {
           select: {
             products: true,
@@ -114,25 +119,22 @@ export async function PUT(
 
     return NextResponse.json(category)
   } catch (error) {
-    console.error('Error updating category:', error)
+    console.error('Error updating product category:', error)
     return NextResponse.json(
-      { error: 'Failed to update category' },
+      { error: 'Failed to update product category' },
       { status: 500 }
     )
   }
 }
 
-// DELETE /api/products/categories/[id] - Delete category
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
-
     // Check if category exists
     const existingCategory = await prisma.productCategory.findUnique({
-      where: { id },
+      where: { id: params.id },
       include: {
         _count: {
           select: {
@@ -144,31 +146,31 @@ export async function DELETE(
 
     if (!existingCategory) {
       return NextResponse.json(
-        { error: 'Category not found' },
+        { error: 'Product category not found' },
         { status: 404 }
       )
     }
 
-    // Check if category has products (prevent deletion if it has products)
+    // Check if category has products
     if (existingCategory._count.products > 0) {
       return NextResponse.json(
-        { error: `Cannot delete category that contains ${existingCategory._count.products} product(s). Please move or delete all products first.` },
-        { status: 400 }
+        { error: 'Cannot delete category that contains products' },
+        { status: 409 }
       )
     }
 
     await prisma.productCategory.delete({
-      where: { id },
+      where: { id: params.id },
     })
 
     return NextResponse.json(
-      { message: 'Category deleted successfully' },
+      { message: 'Product category deleted successfully' },
       { status: 200 }
     )
   } catch (error) {
-    console.error('Error deleting category:', error)
+    console.error('Error deleting product category:', error)
     return NextResponse.json(
-      { error: 'Failed to delete category' },
+      { error: 'Failed to delete product category' },
       { status: 500 }
     )
   }

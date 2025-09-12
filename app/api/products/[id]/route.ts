@@ -1,35 +1,29 @@
 
+
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
 
-const prisma = new PrismaClient()
-
-// GET /api/products/[id] - Get single product
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
-
     const product = await prisma.product.findUnique({
-      where: { id },
+      where: { id: params.id },
       include: {
         category: {
           select: {
             id: true,
             name: true,
             color: true,
-            description: true,
           },
         },
         files: {
           include: {
             file: true,
           },
-          orderBy: { createdAt: 'desc' },
         },
         customerAllocations: {
           include: {
@@ -43,17 +37,20 @@ export async function GET(
               },
             },
           },
-          orderBy: { createdAt: 'desc' },
+          orderBy: {
+            purchaseDate: 'desc',
+          },
         },
         interactions: {
-          orderBy: { createdAt: 'desc' },
-          take: 10,
+          orderBy: {
+            createdAt: 'desc',
+          },
         },
         _count: {
           select: {
-            customerAllocations: true,
-            interactions: true,
             files: true,
+            interactions: true,
+            customerAllocations: true,
           },
         },
       },
@@ -76,15 +73,12 @@ export async function GET(
   }
 }
 
-// PUT /api/products/[id] - Update product
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
     const body = await request.json()
-    
     const {
       name,
       description,
@@ -93,12 +87,12 @@ export async function PUT(
       price,
       cost,
       specifications,
-      status
+      status,
     } = body
 
     // Check if product exists
     const existingProduct = await prisma.product.findUnique({
-      where: { id },
+      where: { id: params.id },
     })
 
     if (!existingProduct) {
@@ -108,45 +102,31 @@ export async function PUT(
       )
     }
 
-    // Check if SKU conflicts with another product (if changing SKU)
+    // Check if SKU is being changed and if it conflicts with another product
     if (sku && sku !== existingProduct.sku) {
-      const conflictingProduct = await prisma.product.findUnique({
+      const skuConflict = await prisma.product.findUnique({
         where: { sku },
       })
 
-      if (conflictingProduct && conflictingProduct.id !== id) {
+      if (skuConflict) {
         return NextResponse.json(
-          { error: 'A product with this SKU already exists' },
-          { status: 400 }
-        )
-      }
-    }
-
-    // Verify category exists (if provided)
-    if (categoryId) {
-      const category = await prisma.productCategory.findUnique({
-        where: { id: categoryId },
-      })
-
-      if (!category) {
-        return NextResponse.json(
-          { error: 'Selected category does not exist' },
-          { status: 400 }
+          { error: 'Another product with this SKU already exists' },
+          { status: 409 }
         )
       }
     }
 
     const product = await prisma.product.update({
-      where: { id },
+      where: { id: params.id },
       data: {
-        name: name?.trim() ?? existingProduct.name,
-        description: description !== undefined ? (description?.trim() || null) : existingProduct.description,
-        categoryId: categoryId !== undefined ? (categoryId || null) : existingProduct.categoryId,
-        sku: sku !== undefined ? (sku?.trim() || null) : existingProduct.sku,
-        price: price !== undefined ? (price ? parseFloat(price.toString()) : null) : existingProduct.price,
-        cost: cost !== undefined ? (cost ? parseFloat(cost.toString()) : null) : existingProduct.cost,
-        specifications: specifications !== undefined ? specifications : existingProduct.specifications,
-        status: status ?? existingProduct.status,
+        name,
+        description,
+        categoryId: categoryId || null,
+        sku,
+        price: price ? parseFloat(price) : null,
+        cost: cost ? parseFloat(cost) : null,
+        specifications: specifications || {},
+        status,
       },
       include: {
         category: {
@@ -156,11 +136,32 @@ export async function PUT(
             color: true,
           },
         },
+        files: {
+          include: {
+            file: true,
+          },
+        },
+        customerAllocations: {
+          include: {
+            customer: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                company: true,
+              },
+            },
+          },
+          orderBy: {
+            purchaseDate: 'desc',
+          },
+        },
         _count: {
           select: {
-            customerAllocations: true,
-            interactions: true,
             files: true,
+            interactions: true,
+            customerAllocations: true,
           },
         },
       },
@@ -176,26 +177,14 @@ export async function PUT(
   }
 }
 
-// DELETE /api/products/[id] - Delete product
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
-
     // Check if product exists
     const existingProduct = await prisma.product.findUnique({
-      where: { id },
-      include: {
-        _count: {
-          select: {
-            customerAllocations: true,
-            interactions: true,
-            files: true,
-          },
-        },
-      },
+      where: { id: params.id },
     })
 
     if (!existingProduct) {
@@ -205,16 +194,8 @@ export async function DELETE(
       )
     }
 
-    // Check if product has allocations (prevent deletion if it has customer allocations)
-    if (existingProduct._count.customerAllocations > 0) {
-      return NextResponse.json(
-        { error: 'Cannot delete product that is allocated to customers. Please remove all customer allocations first.' },
-        { status: 400 }
-      )
-    }
-
     await prisma.product.delete({
-      where: { id },
+      where: { id: params.id },
     })
 
     return NextResponse.json(

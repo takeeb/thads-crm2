@@ -1,59 +1,86 @@
 
+
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
 
-const prisma = new PrismaClient()
-
 export async function GET(request: NextRequest) {
   try {
-    const thirtyDaysAgo = new Date()
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+    const totalCustomers = await prisma.customer.count()
+    
+    const customersByStatus = await prisma.customer.groupBy({
+      by: ['status'],
+      _count: {
+        status: true,
+      },
+    })
 
-    const [
-      totalCustomers,
-      activeCustomers,
-      prospectCustomers,
-      newThisMonth,
-      customersByStatus,
-    ] = await Promise.all([
-      prisma.customer.count(),
-      prisma.customer.count({
-        where: { status: 'ACTIVE' },
-      }),
-      prisma.customer.count({
-        where: { status: 'PROSPECT' },
-      }),
-      prisma.customer.count({
-        where: {
-          createdAt: {
-            gte: thirtyDaysAgo,
-          },
-        },
-      }),
-      prisma.customer.groupBy({
-        by: ['status'],
-        _count: true,
-      }),
-    ])
+    const recentCustomers = await prisma.customer.findMany({
+      take: 5,
+      orderBy: {
+        createdAt: 'desc',
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        company: true,
+        status: true,
+        createdAt: true,
+      },
+    })
+
+    const totalInteractions = await prisma.interaction.count()
+    
+    const interactionsByType = await prisma.interaction.groupBy({
+      by: ['type'],
+      _count: {
+        type: true,
+      },
+    })
+
+    const totalRevenue = await prisma.customerProduct.aggregate({
+      _sum: {
+        totalPrice: true,
+      },
+    })
+
+    const monthlyStats = await prisma.customer.findMany({
+      select: {
+        createdAt: true,
+      },
+    })
+
+    // Group customers by month for the last 12 months
+    const monthlyCustomers = monthlyStats.reduce((acc, customer) => {
+      const month = customer.createdAt.toISOString().substring(0, 7) // YYYY-MM
+      acc[month] = (acc[month] || 0) + 1
+      return acc
+    }, {} as Record<string, number>)
 
     const stats = {
       totalCustomers,
-      activeCustomers,
-      prospectCustomers,
-      newThisMonth,
-      customersByStatus: customersByStatus?.reduce((acc: any, item: { status: string | null; _count: number }) => {
-        acc[item?.status ?? 'UNKNOWN'] = item?._count ?? 0
+      customersByStatus: customersByStatus.reduce((acc, item) => {
+        acc[item.status] = item._count.status
         return acc
-      }, {}),
+      }, {} as Record<string, number>),
+      recentCustomers,
+      totalInteractions,
+      interactionsByType: interactionsByType.reduce((acc, item) => {
+        acc[item.type] = item._count.type
+        return acc
+      }, {} as Record<string, number>),
+      totalRevenue: totalRevenue._sum.totalPrice || 0,
+      monthlyCustomers,
     }
 
     return NextResponse.json(stats)
   } catch (error) {
     console.error('Error fetching customer stats:', error)
     return NextResponse.json(
-      { error: 'Failed to fetch customer stats' },
+      { error: 'Failed to fetch customer statistics' },
       { status: 500 }
     )
   }

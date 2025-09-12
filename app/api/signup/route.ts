@@ -1,20 +1,18 @@
 
+
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 
 export const dynamic = "force-dynamic"
 
-const prisma = new PrismaClient()
-
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { email, password, firstName, lastName } = body
+    const { email, password, name } = await request.json()
 
-    if (!email || !password || !firstName || !lastName) {
+    if (!email || !password) {
       return NextResponse.json(
-        { error: 'Missing required fields' },
+        { error: 'Email and password are required' },
         { status: 400 }
       )
     }
@@ -26,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     if (existingUser) {
       return NextResponse.json(
-        { error: 'User already exists' },
+        { error: 'User with this email already exists' },
         { status: 409 }
       )
     }
@@ -39,25 +37,28 @@ export async function POST(request: NextRequest) {
       data: {
         email,
         password: hashedPassword,
-        name: `${firstName} ${lastName}`,
+        name: name || email,
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        emailVerified: true,
+        image: true,
       },
     })
 
     return NextResponse.json(
-      { 
+      {
         message: 'User created successfully',
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-        }
+        user,
       },
       { status: 201 }
     )
   } catch (error) {
-    console.error('Signup error:', error)
+    console.error('Error creating user:', error)
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: 'Failed to create user' },
       { status: 500 }
     )
   }

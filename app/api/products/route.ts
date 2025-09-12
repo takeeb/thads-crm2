@@ -1,76 +1,76 @@
 
+
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
-
-const prisma = new PrismaClient()
 
 // GET /api/products - Get all products
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request?.url ?? '')
-    const search = searchParams?.get('search') ?? ''
-    const categoryId = searchParams?.get('categoryId') ?? ''
-    const status = searchParams?.get('status') ?? ''
-    const limit = parseInt(searchParams?.get('limit') ?? '50')
-    const offset = parseInt(searchParams?.get('offset') ?? '0')
+    const { searchParams } = new URL(request.url)
+    const search = searchParams.get('search')
+    const categoryId = searchParams.get('categoryId')
+    const status = searchParams.get('status')
 
-    const where: any = {}
+    let where = {}
 
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-        { sku: { contains: search, mode: 'insensitive' } },
-      ]
+      where = {
+        ...where,
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+          { sku: { contains: search, mode: 'insensitive' } },
+        ],
+      }
     }
 
     if (categoryId && categoryId !== 'all') {
-      where.categoryId = categoryId
+      where = { ...where, categoryId }
     }
 
     if (status && status !== 'all') {
-      where.status = status
+      where = { ...where, status }
     }
 
-    const [products, totalCount] = await Promise.all([
-      prisma.product.findMany({
-        where,
-        take: limit,
-        skip: offset,
-        orderBy: { updatedAt: 'desc' },
-        include: {
-          category: {
-            select: {
-              id: true,
-              name: true,
-              color: true,
-            },
+    const products = await prisma.product.findMany({
+      where,
+      include: {
+        category: {
+          select: {
+            id: true,
+            name: true,
+            color: true,
           },
-          files: {
-            include: {
-              file: true,
-            },
-            take: 5,
-          },
-          _count: {
-            select: {
-              customerAllocations: true,
-              interactions: true,
-              files: true,
+        },
+        customerAllocations: {
+          include: {
+            customer: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                company: true,
+              },
             },
           },
         },
-      }),
-      prisma.product.count({ where }),
-    ])
-
-    return NextResponse.json({
-      products,
-      totalCount,
-      hasMore: offset + limit < totalCount,
+        _count: {
+          select: {
+            files: true,
+            interactions: true,
+            customerAllocations: true,
+          },
+        },
+      },
+      orderBy: {
+        updatedAt: 'desc',
+      },
     })
+
+    return NextResponse.json(products)
   } catch (error) {
     console.error('Error fetching products:', error)
     return NextResponse.json(
@@ -84,7 +84,6 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    
     const {
       name,
       description,
@@ -93,17 +92,18 @@ export async function POST(request: NextRequest) {
       price,
       cost,
       specifications,
-      status = 'ACTIVE'
+      status = 'ACTIVE',
     } = body
 
-    if (!name?.trim()) {
+    // Validate required fields
+    if (!name) {
       return NextResponse.json(
         { error: 'Product name is required' },
         { status: 400 }
       )
     }
 
-    // Check if SKU already exists (if provided)
+    // Check if product with SKU already exists (if SKU provided)
     if (sku) {
       const existingProduct = await prisma.product.findUnique({
         where: { sku },
@@ -111,35 +111,21 @@ export async function POST(request: NextRequest) {
 
       if (existingProduct) {
         return NextResponse.json(
-          { error: 'A product with this SKU already exists' },
-          { status: 400 }
-        )
-      }
-    }
-
-    // Verify category exists (if provided)
-    if (categoryId) {
-      const category = await prisma.productCategory.findUnique({
-        where: { id: categoryId },
-      })
-
-      if (!category) {
-        return NextResponse.json(
-          { error: 'Selected category does not exist' },
-          { status: 400 }
+          { error: 'Product with this SKU already exists' },
+          { status: 409 }
         )
       }
     }
 
     const product = await prisma.product.create({
       data: {
-        name: name.trim(),
-        description: description?.trim() || null,
+        name,
+        description,
         categoryId: categoryId || null,
-        sku: sku?.trim() || null,
-        price: price ? parseFloat(price.toString()) : null,
-        cost: cost ? parseFloat(cost.toString()) : null,
-        specifications: specifications || null,
+        sku,
+        price: price ? parseFloat(price) : null,
+        cost: cost ? parseFloat(cost) : null,
+        specifications: specifications || {},
         status,
       },
       include: {
@@ -152,9 +138,9 @@ export async function POST(request: NextRequest) {
         },
         _count: {
           select: {
-            customerAllocations: true,
-            interactions: true,
             files: true,
+            interactions: true,
+            customerAllocations: true,
           },
         },
       },

@@ -1,46 +1,48 @@
 
+
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/db'
 
 export const dynamic = "force-dynamic"
-
-const prisma = new PrismaClient()
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
-
     const customer = await prisma.customer.findUnique({
-      where: { id },
+      where: { id: params.id },
       include: {
         interactions: {
-          orderBy: { createdAt: 'desc' },
-          include: {
-            product: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
+          orderBy: {
+            createdAt: 'desc',
           },
         },
         calendarEvents: {
-          orderBy: { startTime: 'desc' },
+          orderBy: {
+            startTime: 'asc',
+          },
         },
         files: {
           include: {
             file: true,
           },
-          orderBy: { createdAt: 'desc' },
+        },
+        productAllocations: {
+          include: {
+            product: {
+              include: {
+                category: true,
+              },
+            },
+          },
         },
         _count: {
           select: {
             interactions: true,
             calendarEvents: true,
             files: true,
+            productAllocations: true,
           },
         },
       },
@@ -68,12 +70,11 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
     const body = await request.json()
-
     const {
       firstName,
       lastName,
+      alias,
       email,
       phone,
       company,
@@ -90,25 +91,38 @@ export async function PUT(
       additionalIncome,
     } = body
 
-    // Check if email already exists for another customer
-    if (email) {
-      const existingCustomer = await prisma.customer.findUnique({
+    // Check if customer exists
+    const existingCustomer = await prisma.customer.findUnique({
+      where: { id: params.id },
+    })
+
+    if (!existingCustomer) {
+      return NextResponse.json(
+        { error: 'Customer not found' },
+        { status: 404 }
+      )
+    }
+
+    // Check if email is being changed and if it conflicts with another customer
+    if (email && email !== existingCustomer.email) {
+      const emailConflict = await prisma.customer.findUnique({
         where: { email },
       })
 
-      if (existingCustomer && existingCustomer?.id !== id) {
+      if (emailConflict) {
         return NextResponse.json(
-          { error: 'Customer with this email already exists' },
+          { error: 'Another customer with this email already exists' },
           { status: 409 }
         )
       }
     }
 
     const customer = await prisma.customer.update({
-      where: { id },
+      where: { id: params.id },
       data: {
         firstName,
         lastName,
+        alias,
         email,
         phone,
         company,
@@ -120,30 +134,49 @@ export async function PUT(
         country,
         notes,
         status,
-        monthlyIncome: monthlyIncome ? parseFloat(monthlyIncome.toString()) : null,
-        annualIncome: annualIncome ? parseFloat(annualIncome.toString()) : null,
-        additionalIncome: additionalIncome ? parseFloat(additionalIncome.toString()) : null,
+        monthlyIncome: monthlyIncome ? parseFloat(monthlyIncome) : null,
+        annualIncome: annualIncome ? parseFloat(annualIncome) : null,
+        additionalIncome: additionalIncome ? parseFloat(additionalIncome) : null,
       },
       include: {
+        interactions: {
+          orderBy: {
+            createdAt: 'desc',
+          },
+        },
+        calendarEvents: {
+          orderBy: {
+            startTime: 'asc',
+          },
+        },
+        files: {
+          include: {
+            file: true,
+          },
+        },
+        productAllocations: {
+          include: {
+            product: {
+              include: {
+                category: true,
+              },
+            },
+          },
+        },
         _count: {
           select: {
             interactions: true,
             calendarEvents: true,
             files: true,
+            productAllocations: true,
           },
         },
       },
     })
 
     return NextResponse.json(customer)
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error updating customer:', error)
-    if (error?.code === 'P2025') {
-      return NextResponse.json(
-        { error: 'Customer not found' },
-        { status: 404 }
-      )
-    }
     return NextResponse.json(
       { error: 'Failed to update customer' },
       { status: 500 }
@@ -156,21 +189,28 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params
-
-    await prisma.customer.delete({
-      where: { id },
+    // Check if customer exists
+    const existingCustomer = await prisma.customer.findUnique({
+      where: { id: params.id },
     })
 
-    return NextResponse.json({ message: 'Customer deleted successfully' })
-  } catch (error: any) {
-    console.error('Error deleting customer:', error)
-    if (error?.code === 'P2025') {
+    if (!existingCustomer) {
       return NextResponse.json(
         { error: 'Customer not found' },
         { status: 404 }
       )
     }
+
+    await prisma.customer.delete({
+      where: { id: params.id },
+    })
+
+    return NextResponse.json(
+      { message: 'Customer deleted successfully' },
+      { status: 200 }
+    )
+  } catch (error) {
+    console.error('Error deleting customer:', error)
     return NextResponse.json(
       { error: 'Failed to delete customer' },
       { status: 500 }
