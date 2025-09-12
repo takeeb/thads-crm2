@@ -1,4 +1,3 @@
-
 'use client'
 
 import React, { useState } from 'react'
@@ -15,7 +14,37 @@ import { COUNTRIES } from '@/lib/countries'
 import { CustomerProducts } from './customer-products'
 import { X, Plus, Save, User, DollarSign, CreditCard } from 'lucide-react'
 
+// CORRECTED: Customer interface that matches the full Customer object returned by API
 interface Customer {
+  id: string
+  firstName: string
+  lastName: string
+  alias?: string
+  email: string
+  phone?: string
+  company?: string
+  position?: string
+  address?: string
+  city?: string
+  state?: string
+  zipCode?: string
+  country?: string
+  notes?: string
+  status: 'ACTIVE' | 'INACTIVE' | 'PROSPECT' | 'CONVERTED' | 'CHURNED'
+  monthlyIncome?: number
+  annualIncome?: number
+  additionalIncome?: number
+  createdAt: string
+  updatedAt: string
+  _count: {
+    interactions: number
+    calendarEvents: number
+    files: number
+  }
+}
+
+// Form data interface - subset for form editing
+interface CustomerFormData {
   id?: string
   firstName: string
   lastName: string
@@ -45,7 +74,7 @@ interface CustomerFormProps {
 export function CustomerForm({ customer, onSave, onCancel }: CustomerFormProps) {
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
-  const [formData, setFormData] = useState<Customer>({
+  const [formData, setFormData] = useState<CustomerFormData>({
     firstName: customer?.firstName ?? '',
     lastName: customer?.lastName ?? '',
     alias: customer?.alias ?? '',
@@ -80,9 +109,7 @@ export function CustomerForm({ customer, onSave, onCancel }: CustomerFormProps) 
     }
   }, [formData?.monthlyIncome, formData?.additionalIncome])
 
-
-
-  const handleInputChange = (field: keyof Customer) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleInputChange = (field: keyof CustomerFormData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const value = e?.target?.value
     if (field === 'monthlyIncome' || field === 'annualIncome' || field === 'additionalIncome') {
       setFormData(prev => ({ ...prev, [field]: value ? parseFloat(value) : undefined }))
@@ -92,14 +119,12 @@ export function CustomerForm({ customer, onSave, onCancel }: CustomerFormProps) 
   }
 
   const handleStatusChange = (value: string) => {
-    setFormData(prev => ({ ...prev, status: value as Customer['status'] }))
+    setFormData(prev => ({ ...prev, status: value as CustomerFormData['status'] }))
   }
 
   const handleCountryChange = (value: string) => {
     setFormData(prev => ({ ...prev, country: value === 'no-country' ? '' : value }))
   }
-
-
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -122,7 +147,7 @@ export function CustomerForm({ customer, onSave, onCancel }: CustomerFormProps) 
         throw new Error(error?.error ?? 'Failed to save customer')
       }
 
-      const savedCustomer = await response?.json()
+      const savedCustomer = await response?.json() as Customer
       
       toast({
         title: "Success",
@@ -371,8 +396,6 @@ export function CustomerForm({ customer, onSave, onCancel }: CustomerFormProps) 
                 </SelectContent>
               </Select>
             </div>
-
-
 
             {/* Notes */}
             <div className="space-y-2">
