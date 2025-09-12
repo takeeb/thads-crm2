@@ -1,5 +1,3 @@
-
-
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
@@ -7,82 +5,51 @@ export const dynamic = "force-dynamic"
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url)
-    const search = searchParams.get('search')
-    const status = searchParams.get('status')
+    const { searchParams } = new URL(request?.url ?? '')
+    const search = searchParams?.get('search') ?? ''
+    const status = searchParams?.get('status') ?? ''
+    const limit = parseInt(searchParams?.get('limit') ?? '50')
+    const offset = parseInt(searchParams?.get('offset') ?? '0')
 
-    let where = {}
+    const whereClause: any = {}
     
     if (search) {
-      where = {
-        ...where,
-        OR: [
-          { firstName: { contains: search, mode: 'insensitive' } },
-          { lastName: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { company: { contains: search, mode: 'insensitive' } },
-        ],
-      }
+      whereClause.OR = [
+        { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { company: { contains: search, mode: 'insensitive' } }
+      ]
     }
-
+    
     if (status && status !== 'all') {
-      where = { ...where, status }
+      whereClause.status = status
     }
 
     const customers = await prisma.customer.findMany({
-      where,
+      where: whereClause,
       include: {
-        interactions: {
-          select: {
-            id: true,
-            type: true,
-            subject: true,
-            createdAt: true,
-            status: true,
-          },
-          orderBy: {
-            createdAt: 'desc',
-          },
-          take: 5,
-        },
-        calendarEvents: {
-          select: {
-            id: true,
-            title: true,
-            startTime: true,
-            eventType: true,
-          },
-          orderBy: {
-            startTime: 'asc',
-          },
-          take: 3,
-        },
-        productAllocations: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                name: true,
-                price: true,
-              },
-            },
-          },
-        },
         _count: {
           select: {
             interactions: true,
             calendarEvents: true,
-            files: true,
-          },
-        },
+            files: true
+          }
+        }
       },
-      orderBy: {
-        updatedAt: 'desc',
-      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      skip: offset
     })
 
-    return NextResponse.json(customers)
-  } catch (error) {
+    const totalCount = await prisma.customer.count({ where: whereClause })
+
+    return NextResponse.json({
+      customers,
+      totalCount,
+      hasMore: offset + limit < totalCount
+    })
+  } catch (error: unknown) {
     console.error('Error fetching customers:', error)
     return NextResponse.json(
       { error: 'Failed to fetch customers' },
@@ -94,82 +61,25 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const {
-      firstName,
-      lastName,
-      alias,
-      email,
-      phone,
-      company,
-      position,
-      address,
-      city,
-      state,
-      zipCode,
-      country,
-      notes,
-      status = 'ACTIVE',
-      monthlyIncome,
-      annualIncome,
-      additionalIncome,
-    } = body
-
-    // Validate required fields
-    if (!firstName || !lastName || !email) {
-      return NextResponse.json(
-        { error: 'First name, last name, and email are required' },
-        { status: 400 }
-      )
-    }
-
-    // Check if customer with email already exists
-    const existingCustomer = await prisma.customer.findUnique({
-      where: { email },
-    })
-
-    if (existingCustomer) {
-      return NextResponse.json(
-        { error: 'Customer with this email already exists' },
-        { status: 409 }
-      )
-    }
-
+    
     const customer = await prisma.customer.create({
       data: {
-        firstName,
-        lastName,
-        alias,
-        email,
-        phone,
-        company,
-        position,
-        address,
-        city,
-        state,
-        zipCode,
-        country,
-        notes,
-        status,
-        monthlyIncome: monthlyIncome ? parseFloat(monthlyIncome) : null,
-        annualIncome: annualIncome ? parseFloat(annualIncome) : null,
-        additionalIncome: additionalIncome ? parseFloat(additionalIncome) : null,
+        ...body,
+        status: body?.status ?? 'ACTIVE'
       },
       include: {
-        interactions: true,
-        calendarEvents: true,
-        files: true,
         _count: {
           select: {
             interactions: true,
             calendarEvents: true,
-            files: true,
-          },
-        },
-      },
+            files: true
+          }
+        }
+      }
     })
 
-    return NextResponse.json(customer, { status: 201 })
-  } catch (error) {
+    return NextResponse.json(customer)
+  } catch (error: unknown) {
     console.error('Error creating customer:', error)
     return NextResponse.json(
       { error: 'Failed to create customer' },
