@@ -1,9 +1,69 @@
 
-
-import { PrismaClient, CustomerStatus, ProductStatus, EventType, InteractionType, InteractionStatus, Priority, InsightType } from '@prisma/client'
+import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
+
+// Define enums as constants to avoid import issues during build
+const CustomerStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE', 
+  PROSPECT: 'PROSPECT',
+  CONVERTED: 'CONVERTED',
+  CHURNED: 'CHURNED'
+} as const
+
+const ProductStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  DISCONTINUED: 'DISCONTINUED',
+  OUT_OF_STOCK: 'OUT_OF_STOCK'
+} as const
+
+const EventType = {
+  MEETING: 'MEETING',
+  CALL: 'CALL',
+  DEMO: 'DEMO',
+  FOLLOW_UP: 'FOLLOW_UP',
+  PRESENTATION: 'PRESENTATION',
+  TRAINING: 'TRAINING',
+  OTHER: 'OTHER'
+} as const
+
+const InteractionType = {
+  EMAIL: 'EMAIL',
+  PHONE_CALL: 'PHONE_CALL',
+  MEETING: 'MEETING',
+  NOTE: 'NOTE',
+  TASK: 'TASK',
+  FOLLOW_UP: 'FOLLOW_UP',
+  DEMO: 'DEMO',
+  SUPPORT: 'SUPPORT'
+} as const
+
+const InteractionStatus = {
+  OPEN: 'OPEN',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+  OVERDUE: 'OVERDUE'
+} as const
+
+const Priority = {
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH',
+  URGENT: 'URGENT'
+} as const
+
+const InsightType = {
+  CUSTOMER_BEHAVIOR: 'CUSTOMER_BEHAVIOR',
+  SALES_OPPORTUNITY: 'SALES_OPPORTUNITY',
+  FOLLOW_UP_REMINDER: 'FOLLOW_UP_REMINDER',
+  PRODUCT_RECOMMENDATION: 'PRODUCT_RECOMMENDATION',
+  CALENDAR_SUGGESTION: 'CALENDAR_SUGGESTION',
+  DATA_ANALYSIS: 'DATA_ANALYSIS'
+} as const
 
 async function main() {
   console.log('Starting database seed...')
@@ -417,3 +477,4 @@ main()
   .finally(async () => {
     await prisma.$disconnect()
   })
+
