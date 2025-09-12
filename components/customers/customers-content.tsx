@@ -55,26 +55,6 @@ interface CustomersContentProps {
   onFormClose?: () => void
 }
 
-interface CustomerFormData {
-  firstName: string
-  lastName: string
-  alias?: string
-  email: string
-  phone?: string
-  company?: string
-  position?: string
-  address?: string
-  city?: string
-  state?: string
-  zipCode?: string
-  country?: string
-  notes?: string
-  status: string
-  monthlyIncome?: number
-  annualIncome?: number
-  additionalIncome?: number
-}
-
 export function CustomersContent({ showAddForm = false, onFormClose }: CustomersContentProps) {
   const { toast } = useToast()
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -130,9 +110,11 @@ export function CustomersContent({ showAddForm = false, onFormClose }: Customers
     }
   }, [showAddForm])
 
-  // Handle customer save - FIXED TypeScript typing
-  const handleSaveCustomer = async (customerData: CustomerFormData) => {
-    await fetchCustomers() // Refresh the list
+  // Handle customer save - CORRECTED: This should accept a Customer object, not CustomerFormData
+  // The CustomerForm handles the API call internally and passes the saved Customer object
+  const handleSaveCustomer = (savedCustomer: Customer) => {
+    // Refresh the customer list after save
+    fetchCustomers()
     setShowForm(false)
     setEditingCustomer(null)
     onFormClose?.()
