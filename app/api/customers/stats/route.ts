@@ -1,27 +1,58 @@
+
 import { NextRequest, NextResponse } from 'next/server'
-// TEMPORARY: Stub to prevent build failures - replace with full implementation after deployment
+import { prisma } from '@/lib/db'
+
 export const dynamic = "force-dynamic"
 
 export async function GET(request: NextRequest) {
-  return NextResponse.json({
-    totalCustomers: 2,
-    activeCustomers: 2,
-    inactiveCustomers: 0,
-    recentCustomers: 2,
-    conversionRate: 100,
-    averageEngagement: 85,
-    topPerformingSegments: [
-      { name: "Demo Segment", count: 2 }
-    ],
-    monthlyGrowth: [
-      { month: "Current", customers: 2, growth: 0 }
-    ],
-    customersByStatus: {
-      ACTIVE: 2,
-      INACTIVE: 0,
-      PENDING: 0,
-      SUSPENDED: 0
-    },
-    message: "Customer stats API temporarily disabled during deployment - showing demo data"
-  })
+  try {
+    const thirtyDaysAgo = new Date()
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+
+    const [
+      totalCustomers,
+      activeCustomers,
+      prospectCustomers,
+      newThisMonth,
+      customersByStatus,
+    ] = await Promise.all([
+      prisma.customer.count(),
+      prisma.customer.count({
+        where: { status: 'ACTIVE' },
+      }),
+      prisma.customer.count({
+        where: { status: 'PROSPECT' },
+      }),
+      prisma.customer.count({
+        where: {
+          createdAt: {
+            gte: thirtyDaysAgo,
+          },
+        },
+      }),
+      prisma.customer.groupBy({
+        by: ['status'],
+        _count: true,
+      }),
+    ])
+
+    const stats = {
+      totalCustomers,
+      activeCustomers,
+      prospectCustomers,
+      newThisMonth,
+      customersByStatus: customersByStatus?.reduce((acc: any, item: { status: string | null; _count: number }) => {
+        acc[item?.status ?? 'UNKNOWN'] = item?._count ?? 0
+        return acc
+      }, {}),
+    }
+
+    return NextResponse.json(stats)
+  } catch (error) {
+    console.error('Error fetching customer stats:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch customer stats' },
+      { status: 500 }
+    )
+  }
 }

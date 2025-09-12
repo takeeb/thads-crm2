@@ -1,3 +1,4 @@
+
 'use client'
 
 import { useState, useEffect } from 'react'
@@ -108,11 +109,9 @@ export function CustomersContent({ showAddForm = false, onFormClose }: Customers
     }
   }, [showAddForm])
 
-  // Handle customer save - CORRECTED: This should accept a Customer object, not CustomerFormData
-  // The CustomerForm handles the API call internally and passes the saved Customer object
-  const handleSaveCustomer = (savedCustomer: Customer) => {
-    // Refresh the customer list after save
-    fetchCustomers()
+  // Handle customer save
+  const handleSaveCustomer = async (customerData: any) => {
+    await fetchCustomers() // Refresh the list
     setShowForm(false)
     setEditingCustomer(null)
     onFormClose?.()

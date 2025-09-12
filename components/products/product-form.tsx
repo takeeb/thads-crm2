@@ -1,3 +1,4 @@
+
 'use client'
 
 import { useState, useEffect } from 'react'
@@ -12,16 +13,11 @@ import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/hooks/use-toast'
 import { X, Plus, Save, Package, DollarSign, Tag } from 'lucide-react'
 
-// CORRECTED: Interfaces that match the parent component
 interface ProductCategory {
   id: string
   name: string
-  description?: string
   color: string
-  isActive: boolean
-  _count?: {
-    products: number
-  }
+  description?: string
 }
 
 interface ProductFile {
@@ -30,32 +26,6 @@ interface ProductFile {
 }
 
 interface Product {
-  id: string
-  name: string
-  description?: string
-  sku?: string
-  price?: number
-  cost?: number
-  status: 'ACTIVE' | 'INACTIVE' | 'DISCONTINUED' | 'OUT_OF_STOCK'
-  categoryId?: string
-  specifications?: Record<string, any>
-  createdAt: string
-  updatedAt: string
-  category?: {
-    id: string
-    name: string
-    color: string
-  }
-  _count?: {
-    customerAllocations: number
-    interactions: number
-    files: number
-  }
-  files?: ProductFile[]
-}
-
-// Form data interface for internal form state
-interface ProductFormData {
   id?: string
   name: string
   description?: string
@@ -63,23 +33,23 @@ interface ProductFormData {
   sku?: string
   price?: number
   cost?: number
-  specifications?: Record<string, any>
-  status?: 'ACTIVE' | 'INACTIVE' | 'DISCONTINUED' | 'OUT_OF_STOCK'
+  specifications?: any
+  status?: 'ACTIVE' | 'INACTIVE' | 'DISCONTINUED'
+  category?: ProductCategory
   files?: ProductFile[]
 }
 
-// CORRECTED: Add categories prop to interface
 interface ProductFormProps {
   product?: Product
-  categories: ProductCategory[]
   onSave: (product: Product) => void
   onCancel: () => void
 }
 
-export function ProductForm({ product, categories, onSave, onCancel }: ProductFormProps) {
+export function ProductForm({ product, onSave, onCancel }: ProductFormProps) {
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
-  const [formData, setFormData] = useState<ProductFormData>({
+  const [categories, setCategories] = useState<ProductCategory[]>([])
+  const [formData, setFormData] = useState<Product>({
     name: product?.name ?? '',
     description: product?.description ?? '',
     categoryId: product?.categoryId ?? '',
@@ -91,7 +61,26 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
     files: product?.files ?? [],
   })
 
-  const handleInputChange = (field: keyof ProductFormData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+
+
+  // Fetch categories
+  const fetchCategories = async () => {
+    try {
+      const response = await fetch('/api/products/categories')
+      if (response?.ok) {
+        const data = await response.json()
+        setCategories(data?.categories ?? [])
+      }
+    } catch (error) {
+      console.error('Failed to fetch categories:', error)
+    }
+  }
+
+  useEffect(() => {
+    fetchCategories()
+  }, [])
+
+  const handleInputChange = (field: keyof Product) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const value = e?.target?.value
     if (field === 'price' || field === 'cost') {
       setFormData(prev => ({ ...prev, [field]: value ? parseFloat(value) : undefined }))
@@ -101,7 +90,7 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
   }
 
   const handleStatusChange = (value: string) => {
-    setFormData(prev => ({ ...prev, status: value as ProductFormData['status'] }))
+    setFormData(prev => ({ ...prev, status: value as Product['status'] }))
   }
 
   const handleCategoryChange = (value: string) => {
@@ -127,19 +116,19 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
           continue
         }
 
-        const formDataUpload = new FormData()
-        formDataUpload.append('file', file)
+        const formData = new FormData()
+        formData.append('file', file)
 
         const response = await fetch('/api/upload', {
           method: 'POST',
-          body: formDataUpload,
+          body: formData,
         })
 
-        if (response?.ok) {
+        if (response.ok) {
           const result = await response.json()
           uploadedFiles.push({
             fileName: file.name,
-            cloud_storage_path: result?.cloud_storage_path
+            cloud_storage_path: result.cloud_storage_path
           })
         } else {
           toast({
@@ -160,11 +149,10 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
           description: `${uploadedFiles.length} file(s) uploaded successfully`,
         })
       }
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Upload error occurred'
+    } catch (error) {
       toast({
         title: 'Upload error',
-        description: errorMessage,
+        description: 'An error occurred while uploading files',
         variant: 'destructive',
       })
     } finally {
@@ -177,9 +165,9 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
   const handleDownloadFile = async (cloudStoragePath: string) => {
     try {
       const response = await fetch(`/api/download?key=${encodeURIComponent(cloudStoragePath)}`)
-      if (response?.ok) {
+      if (response.ok) {
         const result = await response.json()
-        window.open(result?.downloadUrl, '_blank')
+        window.open(result.downloadUrl, '_blank')
       } else {
         toast({
           title: 'Download failed',
@@ -187,7 +175,7 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
           variant: 'destructive',
         })
       }
-    } catch (error: unknown) {
+    } catch (error) {
       toast({
         title: 'Download error',
         description: 'An error occurred while downloading the file',
@@ -202,6 +190,8 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
       files: prev.files?.filter((_, i) => i !== index) || []
     }))
   }
+
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -227,7 +217,7 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
         throw new Error(error?.error ?? 'Failed to save product')
       }
 
-      const savedProduct = await response?.json() as Product
+      const savedProduct = await response?.json()
       
       toast({
         title: "Success",
@@ -235,11 +225,10 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
       })
 
       onSave(savedProduct)
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to save product'
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: errorMessage,
+        description: error?.message ?? 'Failed to save product',
         variant: "destructive",
       })
     } finally {
@@ -314,7 +303,7 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="no-category">No Category</SelectItem>
-                      {categories?.filter((category) => category?.isActive)?.map((category) => (
+                      {categories?.map((category) => (
                         <SelectItem key={category.id} value={category.id}>
                           <div className="flex items-center gap-2">
                             <div 
@@ -378,7 +367,6 @@ export function ProductForm({ product, categories, onSave, onCancel }: ProductFo
                     <SelectItem value="ACTIVE">Active</SelectItem>
                     <SelectItem value="INACTIVE">Inactive</SelectItem>
                     <SelectItem value="DISCONTINUED">Discontinued</SelectItem>
-                    <SelectItem value="OUT_OF_STOCK">Out of Stock</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -1,22 +1,8 @@
 
-
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleCalendarService } from '@/lib/google-calendar'
-import { calendar_v3 } from 'googleapis'
 
 export const dynamic = "force-dynamic"
-
-// Custom interface that doesn't conflict with Google Calendar types
-interface TransformedCalendarEvent {
-  id?: string
-  title?: string | null
-  description?: string | null
-  startTime?: string | null
-  endTime?: string | null
-  location?: string | null
-  attendees?: string[]
-  googleEventId?: string
-}
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,15 +22,15 @@ export async function GET(request: NextRequest) {
     const events = await calendarService.getEvents(calendarId)
 
     // Transform Google Calendar events to our format
-    const transformedEvents: TransformedCalendarEvent[] = events.map((event: calendar_v3.Schema$Event) => ({
-      id: event.id || undefined,
-      title: event.summary || null,
-      description: event.description || null,
-      startTime: event.start?.dateTime || event.start?.date || null,
-      endTime: event.end?.dateTime || event.end?.date || null,
-      location: event.location || null,
-      attendees: event.attendees?.map((attendee) => attendee.email).filter((email): email is string => Boolean(email)) || [],
-      googleEventId: event.id || undefined
+    const transformedEvents = events.map((event: any) => ({
+      id: event.id,
+      title: event.summary,
+      description: event.description,
+      startTime: event.start?.dateTime || event.start?.date,
+      endTime: event.end?.dateTime || event.end?.date,
+      location: event.location,
+      attendees: event.attendees?.map((attendee: any) => attendee.email) || [],
+      googleEventId: event.id
     }))
 
     return NextResponse.json({ events: transformedEvents })
