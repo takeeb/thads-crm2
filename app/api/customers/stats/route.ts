@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server'
 import { PrismaClient } from '@prisma/client'
 
@@ -47,16 +48,6 @@ export async function GET(request: NextRequest) {
         return acc
       }, {}),
     }
-
-    return NextResponse.json(stats)
-  } catch (error) {
-    console.error('Error fetching customer stats:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch customer stats' },
-      { status: 500 }
-    )
-  }
-}
 
     return NextResponse.json(stats)
   } catch (error) {
